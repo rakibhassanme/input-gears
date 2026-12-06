@@ -124,8 +124,13 @@
   animation: ticker 50s linear infinite;
 }
 
+.animate-top-ticker {
+  animation: ticker 28s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-ticker {
+  .animate-ticker,
+  .animate-top-ticker {
     animation: none;
   }
 }

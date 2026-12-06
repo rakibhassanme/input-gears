@@ -8,6 +8,12 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { createAuditLog } from "./actions/audit-actions";
 import { logger } from "@/lib/logger";
+import {
+  parseTopBarConfig,
+  serializeTopBarConfig,
+  topBarConfigSchema,
+  type TopBarConfig,
+} from "@/lib/top-bar";
 
 async function requireRole(allowedRoles: UserRole[]) {
   const session = await auth.api.getSession({
@@ -447,8 +453,9 @@ export const getStoreAppearance = unstable_cache(
 );
 
 const topBarSchema = z.object({
-  text: z.string().trim().max(250).default(""),
+  text: z.string().trim().max(250).optional().default(""),
   link: z.string().trim().max(500).optional().nullable(),
+  config: topBarConfigSchema.optional(),
   isActive: z.boolean().default(false),
   useSchedule: z.boolean().optional().default(false),
   topBarStart: z.string().optional().nullable(),
@@ -470,6 +477,18 @@ export async function updateTopBar(input: TopBarInput) {
     throw new Error("Top bar link must be a relative path or http(s) URL");
   }
 
+  const resolvedConfig: TopBarConfig = data.config
+    ? topBarConfigSchema.parse(data.config)
+    : parseTopBarConfig(data.text, data.link);
+
+  const storedText = serializeTopBarConfig(resolvedConfig);
+  const storedLink =
+    resolvedConfig.centerLink && resolvedConfig.centerLink.trim() !== ""
+      ? resolvedConfig.centerLink.trim()
+      : data.link && data.link.trim() !== ""
+        ? data.link.trim()
+        : null;
+
   const startDate =
     data.useSchedule && data.topBarStart && !isNaN(Date.parse(data.topBarStart))
       ? new Date(data.topBarStart)
@@ -482,23 +501,24 @@ export async function updateTopBar(input: TopBarInput) {
   await prisma.siteSettings.upsert({
     where: { id: "general" },
     update: {
-      topBarText: data.text,
-      topBarLink: data.link && data.link.trim() !== "" ? data.link : null,
+      topBarText: storedText,
+      topBarLink: storedLink,
       topBarActive: data.isActive,
       topBarStart: startDate,
       topBarEnd: endDate,
     },
     create: {
       id: "general",
-      topBarText: data.text,
-      topBarLink: data.link && data.link.trim() !== "" ? data.link : null,
+      topBarText: storedText,
+      topBarLink: storedLink,
       topBarActive: data.isActive,
       topBarStart: startDate,
       topBarEnd: endDate,
     },
   });
 
-  revalidatePath("/");
+  revalidatePath("/", "layout");
+  revalidatePath("/admin/appearance");
   updateTag("store-appearance");
   return { success: true };
 }

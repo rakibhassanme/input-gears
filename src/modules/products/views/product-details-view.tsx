@@ -10,6 +10,7 @@ import { useCompare } from "@/modules/products/hooks/use-compare";
 import { useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { CompareIcon } from "@/components/ui/compare-icon";
 import { Product } from "../types";
 import ProductTabs from "../components/product-tabs";
 import RelatedProducts from "../components/related-products";
@@ -25,7 +26,6 @@ import {
   MessageCircle,
   Link2,
   Bookmark,
-  ArrowLeftRight,
   Settings,
   Truck,
   ShieldCheck,
@@ -886,7 +886,7 @@ const ProductDetailsView = memo(
                         isComparing && "text-indigo-600 font-semibold",
                       )}
                     >
-                      <ArrowLeftRight size={13} />
+                      <CompareIcon size={13} />
                       <span>{isComparing ? "In compare" : "Add to compare"}</span>
                     </button>
 

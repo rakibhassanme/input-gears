@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ShoppingCart, Check, Heart, Search, ArrowLeftRight, Package } from "lucide-react";
+import { ShoppingCart, Check, Heart, Search, Package } from "lucide-react";
+import { CompareIcon } from "@/components/ui/compare-icon";
 import { useCart, CartItem } from "@/modules/cart/hooks/use-cart";
 import { useState, useEffect, memo, useMemo } from "react";
 import { useWishlist } from "@/modules/products/hooks/use-wishlist";
@@ -225,7 +226,7 @@ const TableRow = memo(({ product }: TableRowProps) => {
                 : "bg-white text-gray-500 border-gray-200/80 hover:text-gray-900 hover:border-gray-300"
             }`}
           >
-            <ArrowLeftRight size={14} />
+            <CompareIcon size={14} />
           </button>
 
           {/* Quick View */}

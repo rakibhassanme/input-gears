@@ -1,12 +1,8 @@
-"use client";
-import { useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
 import {
   Github,
   Linkedin,
   Globe,
-  ArrowRight,
   Zap,
 } from "lucide-react";
 
@@ -72,12 +68,11 @@ const SOCIAL_LINKS: SocialLink[] = [
 
 export function Footer() {
   const currentYear: number = new Date().getFullYear();
-  const [email, setEmail] = useState("");
 
   return (
     <footer className="w-full bg-zinc-950 border-t border-zinc-800 text-zinc-400 font-sans">
       <div className="max-w-[1440px] mx-auto px-6 pt-16 pb-8">
-        {/* Top Section: Brand & Newsletter */}
+        {/* Top Section: Brand & Links */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 mb-16">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-4">
@@ -99,7 +94,7 @@ export function Footer() {
           </div>
 
           {/* Links Grid */}
-          <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-3 gap-8">
+          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-8">
             {FOOTER_LINKS.map((column) => (
               <div key={column.title}>
                 <h3 className="text-sm font-semibold text-white tracking-wide mb-4">
@@ -119,46 +114,6 @@ export function Footer() {
                 </ul>
               </div>
             ))}
-          </div>
-
-          {/* Newsletter Column */}
-          <div className="lg:col-span-3 space-y-4">
-            <h3 className="text-sm font-semibold text-white tracking-wide">
-              Stay Updated
-            </h3>
-            <p className="text-xs text-zinc-500">
-              Join our newsletter for the latest updates and tech news.
-            </p>
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={(e: React.FormEvent<HTMLFormElement>) => {
-                e.preventDefault();
-                if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                  toast.error("Please enter a valid email");
-                  return;
-                }
-                toast.success("Thanks for subscribing!");
-                setEmail("");
-              }}
-            >
-              <div className="relative">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  aria-label="Email for newsletter"
-                  className="w-full bg-zinc-900/50 border border-zinc-800 rounded-lg py-2.5 px-4 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/50 transition-all"
-                />
-                <button
-                  type="submit"
-                  aria-label="Subscribe"
-                  className="absolute right-2 top-1.5 p-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md transition-colors"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </form>
           </div>
         </div>
 

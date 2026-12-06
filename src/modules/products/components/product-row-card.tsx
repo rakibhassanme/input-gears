@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ShoppingCart, Check, Heart, Search, ArrowLeftRight } from "lucide-react";
+import { ShoppingCart, Check, Heart, Search } from "lucide-react";
+import { CompareIcon } from "@/components/ui/compare-icon";
 import { useCart, CartItem } from "@/modules/cart/hooks/use-cart";
 import { motion } from "framer-motion";
 import { MouseEventHandler, useState, useEffect, memo, useMemo } from "react";
@@ -247,7 +248,7 @@ const ProductRowCard = memo(({ data }: ProductRowCardProps) => {
                   : "bg-white text-gray-600 border-gray-200/80 hover:bg-white hover:text-gray-950 hover:border-gray-300"
               }`}
             >
-              <ArrowLeftRight size={15} />
+              <CompareIcon size={15} />
             </button>
 
             {/* Quick View */}

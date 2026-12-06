@@ -11,7 +11,6 @@ import {
   BadgeCheck,
   Shield,
   User as UserIcon,
-  ArrowLeftRight,
   Heart,
   Tag,
 } from "lucide-react";
@@ -22,6 +21,7 @@ import { User } from "@prisma/client";
 import { useCompare } from "@/modules/products/hooks/use-compare";
 import { useWishlist } from "@/modules/products/hooks/use-wishlist";
 import { useScrollLock } from "@/hooks/use-scroll-lock";
+import { CompareIcon } from "@/components/ui/compare-icon";
 
 export default function MobileAccountMenu({
   isOpen,
@@ -85,7 +85,7 @@ export default function MobileAccountMenu({
     },
     {
       label: "Compare",
-      icon: ArrowLeftRight,
+      icon: CompareIcon,
       href: "/compare",
       color: "text-amber-600",
       bg: "bg-amber-50",

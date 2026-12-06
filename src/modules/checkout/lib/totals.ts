@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { releaseExpiredReservations } from "@/lib/reservations";
 import type { Prisma } from "@prisma/client";
 
 export const FREE_SHIPPING_THRESHOLD_CENTS = 100_000;
@@ -8,6 +9,7 @@ export interface TotalsInput {
   items: { id: string; quantity: number }[];
   couponCode?: string | null;
   shippingZoneId?: string | null;
+  userId?: string | null;
 }
 
 export interface TotalsLineItem {
@@ -66,7 +68,7 @@ export async function computeOrderTotals(
   client: Prisma.TransactionClient = prisma,
   now: Date = new Date(),
 ): Promise<OrderTotals> {
-  const { items, couponCode, shippingZoneId } = input;
+  const { items, couponCode, shippingZoneId, userId } = input;
 
   if (items.length === 0) {
     throw new TotalsError("Cart is empty");
@@ -82,7 +84,9 @@ export async function computeOrderTotals(
   }
   const uniqueProductIds = [...mergedQuantities.keys()];
 
-  const [products, shippingZone, settings] = await Promise.all([
+  await releaseExpiredReservations(client, uniqueProductIds, now);
+
+  const [products, shippingZone, settings, userReservations] = await Promise.all([
     client.product.findMany({
       where: { id: { in: uniqueProductIds } },
       select: {
@@ -101,7 +105,21 @@ export async function computeOrderTotals(
       ? client.shippingZone.findUnique({ where: { id: shippingZoneId } })
       : Promise.resolve(null),
     client.siteSettings.findUnique({ where: { id: "general" } }),
+    userId
+      ? client.stockReservation.findMany({
+          where: {
+            userId,
+            productId: { in: uniqueProductIds },
+            expiresAt: { gte: now },
+          },
+          select: { productId: true, quantity: true },
+        })
+      : Promise.resolve([]),
   ]);
+
+  const reservedByProduct = new Map(
+    userReservations.map((r) => [r.productId, r.quantity]),
+  );
 
   if (products.length !== uniqueProductIds.length) {
     throw new TotalsError("One or more items are invalid");
@@ -114,7 +132,8 @@ export async function computeOrderTotals(
     }
 
     const quantity = mergedQuantities.get(product.id)!;
-    if (quantity > product.stock) {
+    const availableForUser = product.stock + (reservedByProduct.get(product.id) ?? 0);
+    if (quantity > availableForUser) {
       throw new TotalsError(`Insufficient stock for ${product.name}`);
     }
 

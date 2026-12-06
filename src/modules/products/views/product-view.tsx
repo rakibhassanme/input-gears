@@ -50,7 +50,16 @@ export default async function ProductView({
             ],
           }
         : {},
-      category ? { category: { name: category } } : {},
+      category
+        ? {
+            category: {
+              OR: [
+                { slug: { equals: category, mode: "insensitive" } },
+                { name: { equals: category, mode: "insensitive" } },
+              ],
+            },
+          }
+        : {},
       brand ? { brand: brand } : {},
       minPrice || maxPrice
         ? {
@@ -94,7 +103,7 @@ export default async function ProductView({
         )
         AND p."isActive" = true
         AND (p."scheduledAt" IS NULL OR p."scheduledAt" <= NOW())
-        ${category ? Prisma.sql`AND c.name = ${category}` : Prisma.empty}
+        ${category ? Prisma.sql`AND (LOWER(c.slug) = LOWER(${category}) OR LOWER(c.name) = LOWER(${category}))` : Prisma.empty}
         ${brand ? Prisma.sql`AND p.brand = ${brand}` : Prisma.empty}
         ${minPrice ? Prisma.sql`AND p.price >= ${parseFloat(minPrice)}` : Prisma.empty}
         ${maxPrice ? Prisma.sql`AND p.price <= ${parseFloat(maxPrice)}` : Prisma.empty}

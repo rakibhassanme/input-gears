@@ -116,6 +116,7 @@ export async function placeOrder(
       items: validatedCartItems,
       couponCode,
       shippingZoneId,
+      userId: user?.id ?? null,
     });
 
     const dbPaymentMethod = paymentMethod === "cod" ? "COD" : "STRIPE";

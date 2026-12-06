@@ -12,7 +12,6 @@ import {
   Minus,
   Star,
   Heart,
-  ArrowLeftRight,
   ArrowUpRight,
   ShieldCheck,
   Truck,
@@ -28,6 +27,7 @@ import { createPortal } from "react-dom";
 import { getReviewStats } from "../../reviews/actions";
 import { Product } from "@/types/product";
 import { getSwatchColorHex } from "@/lib/utils";
+import { CompareIcon } from "@/components/ui/compare-icon";
 
 export interface QuickViewProduct {
   id: string;
@@ -430,7 +430,7 @@ const QuickViewModalInner: React.FC<QuickViewModalInnerProps> = ({
                   : "bg-white text-gray-600 border-gray-200 hover:text-gray-900 hover:border-gray-300"
               }`}
             >
-              <ArrowLeftRight size={13} strokeWidth={2} />
+              <CompareIcon size={13} strokeWidth={2} />
             </button>
           </div>
         </div>

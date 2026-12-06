@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { z } from "zod";
+import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { computeOrderTotals, TotalsError } from "@/modules/checkout/lib/totals";
 
@@ -33,7 +35,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
 
-    const totals = await computeOrderTotals(parsed.data);
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+
+    const totals = await computeOrderTotals({
+      ...parsed.data,
+      userId: session?.user?.id ?? null,
+    });
 
     return NextResponse.json({
       subtotalCents: totals.subtotalCents,

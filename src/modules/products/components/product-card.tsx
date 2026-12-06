@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ShoppingCart, Check, Heart, Search, ArrowLeftRight, Star } from "lucide-react";
+import { ShoppingCart, Check, Heart, Search, Star } from "lucide-react";
+import { CompareIcon } from "@/components/ui/compare-icon";
 import { cn } from "@/lib/utils";
 import { useCart, CartItem } from "@/modules/cart/hooks/use-cart";
 import { MouseEventHandler, useState, useEffect, memo, useMemo } from "react";
@@ -244,7 +245,7 @@ const ProductCard = memo(({ data }: ProductCardProps) => {
                 : "bg-white/95 text-gray-700 border-gray-200/90 hover:bg-white hover:text-gray-900 hover:border-gray-400 opacity-0 group-hover:opacity-100"
             }`}
           >
-            <ArrowLeftRight size={16} strokeWidth={2} />
+            <CompareIcon size={16} strokeWidth={2} />
             <div className="absolute right-full mr-2 px-2 py-0.5 bg-gray-900 text-white text-[10px] font-medium rounded opacity-0 group-hover/btn:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-sm">
               {isComparing ? "In Compare" : "Compare"}
             </div>

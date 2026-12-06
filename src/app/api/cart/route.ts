@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
+import { releaseExpiredReservations } from "@/lib/reservations";
+import { getEffectivePriceCents } from "@/modules/checkout/lib/totals";
 import { headers } from "next/headers";
 import { z } from "zod";
 
@@ -39,6 +41,8 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    await releaseExpiredReservations(prisma);
+
     const cartItems = await prisma.cartItem.findMany({
       where: { userId: session.user.id },
       include: {
@@ -48,6 +52,9 @@ export async function GET() {
             name: true,
             slug: true,
             price: true,
+            isOnSale: true,
+            salePrice: true,
+            saleEndDate: true,
             image: true,
             stock: true,
           },
@@ -58,15 +65,16 @@ export async function GET() {
       },
     });
 
+    const now = new Date();
     return NextResponse.json(
       cartItems.map((item) => ({
         id: item.product.id,
         name: item.product.name,
         slug: item.product.slug,
-        price: item.product.price,
+        price: getEffectivePriceCents(item.product, now) / 100,
         image: item.product.image || "",
         quantity: item.quantity,
-        maxStock: item.product.stock,
+        maxStock: item.product.stock + item.quantity,
       })),
     );
   } catch (error) {
@@ -105,6 +113,8 @@ export async function POST(req: Request) {
       const expiresAt = new Date(Date.now() + RESERVATION_DURATION_MS);
 
       const result = await prisma.$transaction(async (tx) => {
+        await releaseExpiredReservations(tx, [productId]);
+
         const product = await tx.product.findUnique({
           where: { id: productId },
           select: { id: true },

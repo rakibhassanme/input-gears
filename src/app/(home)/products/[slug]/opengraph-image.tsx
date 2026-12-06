@@ -2,7 +2,7 @@
 import { ImageResponse } from 'next/og';
 import { prisma } from "@/lib/prisma";
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 export const revalidate = 86400;
 
 export const alt = 'Product Image';
@@ -17,8 +17,8 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const resolvedParams = await params;
   const { slug } = resolvedParams;
   
-  const product = await prisma.product.findUnique({
-    where: { slug },
+  const product = await prisma.product.findFirst({
+    where: { slug, isActive: true },
     select: {
       name: true,
       price: true,
@@ -148,8 +148,8 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             justifyContent: 'center',
             color: 'white',
             fontWeight: 'bold',
-            fontSize: '20px'
-          }}>Z</div>
+            fontSize: '18px'
+          }}>IG</div>
           <div style={{ fontSize: '28px', fontWeight: '900', color: '#111827', letterSpacing: '-1px' }}>
             Input<span style={{ color: '#4f46e5' }}>Gears</span>
           </div>

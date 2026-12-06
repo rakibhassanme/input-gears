@@ -37,8 +37,13 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     };
   }
 
-  const product = await prisma.product.findUnique({
-    where: { slug },
+  const now = new Date();
+  const product = await prisma.product.findFirst({
+    where: {
+      slug,
+      isActive: true,
+      OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+    },
     select: { name: true, description: true },
   });
 
@@ -72,9 +77,14 @@ export default async function ProductDetailsPage(props: PageProps) {
     notFound();
   }
 
-  // 3. Fetch product from DB
-  const productFromDb = await prisma.product.findUnique({
-    where: { slug },
+  // 3. Fetch active product from DB
+  const now = new Date();
+  const productFromDb = await prisma.product.findFirst({
+    where: {
+      slug,
+      isActive: true,
+      OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+    },
     include: {
       category: true,
     },
@@ -88,6 +98,8 @@ export default async function ProductDetailsPage(props: PageProps) {
   const relatedProducts = await prisma.product.findMany({
     where: {
       categoryId: productFromDb.categoryId,
+      isActive: true,
+      OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
       NOT: {
         id: productFromDb.id,
       },

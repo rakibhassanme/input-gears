@@ -28,17 +28,24 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CldUploadWidget, type CloudinaryUploadWidgetResults } from "next-cloudinary";
 import CloudinaryUpload from "@/components/ui/cloudinary-upload";
 import StatusBadge from "@/modules/admin/components/status-badge";
-import { 
-  updateHeroSlides, 
-  updateTopBar, 
+import {
+  updateHeroSlides,
+  updateTopBar,
   updateBrandLogos,
 } from "../actions";
+import { TopBarBanner } from "@/components/layout/top-announcement";
+import {
+  DEFAULT_TOP_BAR_CONFIG,
+  TOP_BAR_BG_PRESETS,
+  TOP_BAR_MODES,
+  parseTopBarConfig,
+  topBarConfigSchema,
+  type TopBarConfig,
+} from "@/lib/top-bar";
 
 // --- Zod Schemas ---
-const topBarSchema = z
-  .object({
-    text: z.string().optional(),
-    link: z.string().optional(),
+const topBarSchema = topBarConfigSchema
+  .extend({
     isActive: z.boolean(),
     useSchedule: z.boolean(),
     topBarStart: z.string().optional(),
@@ -70,7 +77,7 @@ const slidesFormSchema = z.object({
 });
 
 // ✅ Type Definitions
-type TopBarFormValues = z.infer<typeof topBarSchema>;
+type TopBarFormValues = z.input<typeof topBarSchema>;
 type SlidesFormValues = z.infer<typeof slidesFormSchema>;
 
 interface AppearanceFormProps {
@@ -122,11 +129,15 @@ interface AppearanceFormProps {
   };
 
   // 1. Top Bar Form
+  const initialTopBarConfig = parseTopBarConfig(
+    initialSettings?.topBarText,
+    initialSettings?.topBarLink
+  );
+
   const barForm = useForm<TopBarFormValues>({
     resolver: zodResolver(topBarSchema),
     defaultValues: {
-      text: initialSettings?.topBarText || "",
-      link: initialSettings?.topBarLink || "",
+      ...initialTopBarConfig,
       isActive: initialSettings?.topBarActive ?? true,
       // Check if dates exist to toggle schedule switch
       useSchedule: !!(
@@ -135,6 +146,15 @@ interface AppearanceFormProps {
       topBarStart: formatDate(initialSettings?.topBarStart),
       topBarEnd: formatDate(initialSettings?.topBarEnd),
     },
+  });
+
+  const {
+    fields: topNavFields,
+    append: appendTopNav,
+    remove: removeTopNav,
+  } = useFieldArray({
+    control: barForm.control,
+    name: "navLinks",
   });
 
   // 2. Slides Form
@@ -201,6 +221,10 @@ interface AppearanceFormProps {
     return () => clearInterval(interval);
   }, [watchedSlides.slides.length, watchedSlides.slides]);
 
+  const onBarInvalid = () => {
+    toast.error("Please check the highlighted top bar fields (URLs must start with / or http(s)://)");
+  };
+
   const onSaveBar = async (data: TopBarFormValues) => {
     setSavingBar(true);
     try {
@@ -208,15 +232,28 @@ interface AppearanceFormProps {
       const topBarStart = data.topBarStart ? new Date(data.topBarStart).toISOString() : "";
       const topBarEnd = data.topBarEnd ? new Date(data.topBarEnd).toISOString() : "";
 
+      const config: TopBarConfig = topBarConfigSchema.parse({
+        mode: data.mode,
+        phone: data.phone,
+        email: data.email,
+        centerText: data.centerText,
+        centerLink: data.centerLink,
+        centerLinkLabel: data.centerLinkLabel,
+        social: data.social,
+        navLinks: data.navLinks,
+        showOnMobile: data.showOnMobile,
+        bgColor: data.bgColor,
+      });
+
       await updateTopBar({
-        text: data.text || "",
-        link: data.link || "",
+        config,
         isActive: data.isActive,
         useSchedule: data.useSchedule,
         topBarStart,
         topBarEnd,
       });
-      toast.success("Notification bar updated!");
+      barForm.reset(data);
+      toast.success("Top bar updated!");
     } catch (error) {
       console.error(error);
       toast.error("Failed to update top bar");
@@ -334,8 +371,12 @@ interface AppearanceFormProps {
               </div>
 
               <button
-                onClick={barForm.handleSubmit(onSaveBar)}
-                disabled={savingBar || !barForm.formState.isDirty}
+                type="button"
+                onClick={barForm.handleSubmit(onSaveBar, onBarInvalid)}
+                disabled={
+                  savingBar ||
+                  (!barForm.formState.isDirty && Boolean(initialSettings?.topBarText))
+                }
                 className="flex items-center gap-2 px-5 py-2 bg-gray-900 text-white text-sm font-medium rounded-xl hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md dark:shadow-none"
               >
                 {savingBar ? (
@@ -436,28 +477,272 @@ interface AppearanceFormProps {
                 )}
               </div>
 
-              {/* Text Inputs */}
-              <div className="space-y-4">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1">
-                    Announcement Text
+              {/* Top Bar Controls */}
+              <div className="space-y-5">
+                {/* Mode Selector */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1 block">
+                    Display Style
                   </label>
-                  <input
-                    {...barForm.register("text")}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm focus:border-indigo-500 outline-none transition-all"
-                    placeholder="e.g. Summer Sale is Live!"
-                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        value: TOP_BAR_MODES[0],
+                        title: "Utility Bar",
+                        desc: "Contact left, social & links right",
+                      },
+                      {
+                        value: TOP_BAR_MODES[1],
+                        title: "Scrolling Ticker",
+                        desc: "Continuous marquee strip",
+                      },
+                      {
+                        value: TOP_BAR_MODES[2],
+                        title: "Announcement",
+                        desc: "Centered promo & CTA",
+                      },
+                    ].map((opt) => {
+                      const active = watchedBar.mode === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() =>
+                            barForm.setValue("mode", opt.value, { shouldDirty: true })
+                          }
+                          className={cn(
+                            "text-left p-3 rounded-xl border transition-all cursor-pointer",
+                            active
+                              ? "border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40 ring-1 ring-indigo-600"
+                              : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
+                          )}
+                        >
+                          <div className="text-xs font-bold text-gray-900 dark:text-white">
+                            {opt.title}
+                          </div>
+                          <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                            {opt.desc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1">
-                    Link URL
-                  </label>
-                  <input
-                    {...barForm.register("link")}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-mono text-indigo-600 focus:border-indigo-500 outline-none transition-all"
-                    placeholder="/products/sale"
-                  />
+
+                {/* Background Color & Mobile Visibility */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1 block">
+                      Background Color
+                    </label>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {TOP_BAR_BG_PRESETS.map((preset) => (
+                        <button
+                          key={preset.value}
+                          type="button"
+                          title={preset.label}
+                          onClick={() =>
+                            barForm.setValue("bgColor", preset.value, {
+                              shouldDirty: true,
+                            })
+                          }
+                          style={{ backgroundColor: preset.value }}
+                          className={cn(
+                            "w-7 h-7 rounded-lg border transition-transform hover:scale-105 cursor-pointer",
+                            watchedBar.bgColor?.toUpperCase() === preset.value
+                              ? "ring-2 ring-indigo-500 ring-offset-2 border-white"
+                              : "border-gray-300 dark:border-gray-600"
+                          )}
+                        />
+                      ))}
+                      <input
+                        type="text"
+                        {...barForm.register("bgColor")}
+                        placeholder="#1C1F29"
+                        className="w-24 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-mono uppercase focus:border-indigo-500 outline-none"
+                      />
+                    </div>
+                    {barForm.formState.errors.bgColor && (
+                      <p className="text-red-500 text-xs">
+                        {barForm.formState.errors.bgColor.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-5">
+                    <input
+                      type="checkbox"
+                      id="barShowOnMobile"
+                      {...barForm.register("showOnMobile")}
+                      className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"
+                    />
+                    <label
+                      htmlFor="barShowOnMobile"
+                      className="text-xs font-semibold text-gray-700 dark:text-gray-300 cursor-pointer"
+                    >
+                      Show on mobile &amp; tablet (hidden below 1024px by default)
+                    </label>
+                  </div>
                 </div>
+
+                {/* Left Contact Info */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1">
+                      Phone / Hotline
+                    </label>
+                    <input
+                      {...barForm.register("phone")}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm focus:border-indigo-500 outline-none transition-all"
+                      placeholder="+8809611900886"
+                    />
+                    {barForm.formState.errors.phone && (
+                      <p className="text-red-500 text-xs">
+                        {barForm.formState.errors.phone.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1">
+                      Support Email
+                    </label>
+                    <input
+                      {...barForm.register("email")}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm focus:border-indigo-500 outline-none transition-all"
+                      placeholder="support@inputgears.com"
+                    />
+                    {barForm.formState.errors.email && (
+                      <p className="text-red-500 text-xs">
+                        {barForm.formState.errors.email.message}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Center / Promo / Marquee Text (Marquee & Announcement modes only) */}
+                {watchedBar.mode !== "utility" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="space-y-1 sm:col-span-2">
+                        <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1">
+                          {watchedBar.mode === "marquee"
+                            ? "Ticker Message"
+                            : "Announcement Text"}
+                        </label>
+                        <input
+                          {...barForm.register("centerText")}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm focus:border-indigo-500 outline-none transition-all"
+                          placeholder="e.g. Free Shipping on Orders Over $1000!"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1">
+                          CTA Label
+                        </label>
+                        <input
+                          {...barForm.register("centerLinkLabel")}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm focus:border-indigo-500 outline-none transition-all"
+                          placeholder="Shop Now"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1">
+                        Notice / Ticker Link URL (Optional)
+                      </label>
+                      <input
+                        {...barForm.register("centerLink")}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-mono text-indigo-600 focus:border-indigo-500 outline-none transition-all"
+                        placeholder="/sale"
+                      />
+                      {barForm.formState.errors.centerLink && (
+                        <p className="text-red-500 text-xs">
+                          {barForm.formState.errors.centerLink.message}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {/* Social Links + Right Quick Links (Utility Mode) */}
+                {watchedBar.mode === "utility" && (
+                  <div className="space-y-5 pt-2 border-t border-gray-100 dark:border-gray-800">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1 block">
+                        Social Icon Links (Optional)
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input
+                          {...barForm.register("social.facebook")}
+                          className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-mono focus:border-indigo-500 outline-none"
+                          placeholder="Facebook URL (https://...)"
+                        />
+                        <input
+                          {...barForm.register("social.instagram")}
+                          className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-mono focus:border-indigo-500 outline-none"
+                          placeholder="Instagram URL (https://...)"
+                        />
+                        <input
+                          {...barForm.register("social.youtube")}
+                          className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-mono focus:border-indigo-500 outline-none"
+                          placeholder="YouTube URL (https://...)"
+                        />
+                        <input
+                          {...barForm.register("social.github")}
+                          className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-mono focus:border-indigo-500 outline-none"
+                          placeholder="GitHub URL (https://...)"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase ml-1">
+                          Right-Side Quick Links (Max 6)
+                        </label>
+                        {topNavFields.length < 6 && (
+                          <button
+                            type="button"
+                            onClick={() => appendTopNav({ label: "", href: "/" })}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40"
+                          >
+                            <Plus size={13} /> Add Link
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        {topNavFields.map((navField, idx) => (
+                          <div
+                            key={navField.id}
+                            className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
+                          >
+                            <input
+                              {...barForm.register(`navLinks.${idx}.label`)}
+                              placeholder="Label (e.g. Contact Us)"
+                              className="sm:col-span-5 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-medium focus:border-indigo-500 outline-none"
+                            />
+                            <input
+                              {...barForm.register(`navLinks.${idx}.href`)}
+                              placeholder="/contact"
+                              className="sm:col-span-6 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-mono text-indigo-600 focus:border-indigo-500 outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeTopNav(idx)}
+                              aria-label="Remove link"
+                              className="sm:col-span-1 p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors flex items-center justify-center"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -785,16 +1070,27 @@ interface AppearanceFormProps {
                 {/* 🌏 Top Bar Preview */}
                 <AnimatePresence>
                   {watchedBar.isActive && (
-                    <motion.div 
+                    <motion.div
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      className="bg-indigo-900 text-white text-[10px] md:text-[11px] font-medium tracking-widest text-center py-2.5 uppercase px-4 truncate"
                     >
-                      {watchedBar.text || "Announcement Text"} —{" "}
-                      <span className="text-gray-400 border-b border-gray-400 pb-0.5">
-                        Shop Now
-                      </span>
+                      <TopBarBanner
+                        preview
+                        config={{
+                          mode: watchedBar.mode ?? DEFAULT_TOP_BAR_CONFIG.mode,
+                          phone: watchedBar.phone ?? "",
+                          email: watchedBar.email ?? "",
+                          centerText: watchedBar.centerText ?? "",
+                          centerLink: watchedBar.centerLink ?? "",
+                          centerLinkLabel: watchedBar.centerLinkLabel ?? "Shop Now",
+                          social: watchedBar.social ?? {},
+                          navLinks: watchedBar.navLinks ?? [],
+                          showOnMobile: watchedBar.showOnMobile ?? false,
+                          bgColor:
+                            watchedBar.bgColor || DEFAULT_TOP_BAR_CONFIG.bgColor,
+                        }}
+                      />
                     </motion.div>
                   )}
                 </AnimatePresence>

@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Zap,
   ShoppingBag,
-  ArrowLeftRight,
   Plus,
   Minus,
 } from "lucide-react";
@@ -25,6 +24,7 @@ import MobileBottomNav from "./mobile-bottom-nav";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { CompareIcon } from "@/components/ui/compare-icon";
 import { useMobileNav } from "./use-mobile-nav";
 import { useScrollLock } from "@/hooks/use-scroll-lock";
 
@@ -421,7 +421,7 @@ export default function Navbar({ initialCategories = [] }: { initialCategories?:
                 href="/compare"
                 className="hidden md:flex p-2.5 text-gray-700 hover:bg-amber-50 hover:text-amber-600 rounded-xl transition-all relative group"
               >
-                <ArrowLeftRight
+                <CompareIcon
                   size={22}
                   className={`transition-all duration-300 ${
                     isMounted && compare.items.length > 0

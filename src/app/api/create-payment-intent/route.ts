@@ -57,6 +57,7 @@ export async function POST(req: Request) {
       items,
       couponCode,
       shippingZoneId,
+      userId: userId ?? null,
     });
 
     // The webhook is the authoritative order-creation path, so it needs enough
